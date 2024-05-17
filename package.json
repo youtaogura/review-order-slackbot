@@ -1,0 +1,17 @@
+{
+  "name": "review-order-slackbot",
+  "version": "1.0.0",
+  "main": "app.js",
+  "scripts": {
+    "bolt": "node app.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "@slack/bolt": "^3.18.0",
+    "@slack/web-api": "^7.0.4",
+    "dotenv": "^16.4.5"
+  }
+}
