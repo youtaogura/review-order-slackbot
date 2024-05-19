@@ -1,59 +1,70 @@
-const { App } = require('@slack/bolt');
-const { WebClient } = require('@slack/web-api');
+import bolt from '@slack/bolt';
+import { order, nameMap } from './const.js';
+import dotenv from 'dotenv'
 
-require('dotenv').config()
+dotenv.config()
 
-const app = new App({
+const app = new bolt.App({
   token: process.env.SLACK_BOT_TOKEN,
   signingSecret: process.env.SLACK_SIGNING_SECRET,
   socketMode: true,
   appToken: process.env.SLACK_APP_TOKEN,
   port: process.env.PORT || 3000
 });
-const web = new WebClient(process.env.SLACK_BOT_TOKEN);
 
-let order = [
-  "U06T0LANYNA", // "jonmin.imu",
-  "U06T4BJDFJR", // "manabu.iwata",
-  "U071U16BYAK", // "youta.ogura",
-  "U0728E8DNQK", // "masashi.onimura",
-  "U071F95U4HH", // "shinichiro.takano",
-  "U06T0LALYR4", // "koji.horiuchi",
-
-  "U06T0LANYNA", // "jonmin.imu",
-]
-
-const nameMap = {
-  "U06T0LANYNA": "jonmin.imu",
-  "U06T4BJDFJR": "manabu.iwata",
-  "U071U16BYAK": "youta.ogura",
-  "U0728E8DNQK": "masashi.onimura",
-  "U071F95U4HH": "shinichiro.takano",
-  "U06T0LALYR4": "koji.horiuchi",
+const confirm = (channel, postedUser, nextReviewer) => {
+  return app.client.chat.postEphemeral({
+    channel,
+    user: postedUser,
+    blocks: [
+      {
+        type: "section",
+        text: {
+          type: "mrkdwn",
+          text: `*${nameMap[nextReviewer]}* へのレビュー依頼ですね。次のレビュワーを更新する場合はOKをクリック。`
+        }
+      },
+      {
+        type: "actions",
+        elements: [
+          {
+            type: "button",
+            text: {
+              type: "plain_text",
+              text: "OK",
+              emoji: true
+            },
+            value: nextReviewer,
+            style: "primary",
+            action_id: "next-reviewer"
+          },
+        ]
+      }
+    ]
+  })
 }
-
-const setTopic = (id) => {
-  web.conversations.setTopic({
-    channel: "C072H0T72LW", // #review channel
-    topic: `次のレビュワー: @${nameMap[id]}\nレビュー順: イム、岩田、小椋、鬼村、髙野、堀内`
+const setTopic = (channel, user) => {
+  return app.client.conversations.setTopic({
+    channel,
+    topic: `次のレビュワー: @${nameMap[user]}\nレビュー順: イム、岩田、小椋、鬼村、髙野、堀内`
   })
 }
 
+// Event Handlers
 app.message(/<@U[A-Z0-9]+>.*(レビュー|れびゅー|review|REVIEW|Review)/s, async ({ message, context, say }) => {
-  console.log(message.text)
-
   const idx = order.findIndex(id => {
     return message.text.includes(id)
   })
-  const reviewer = order[idx]
   const nextReviewer = order[idx + 1]
-  // const reply = `<@${reviewer}> にレビュー依頼が来ました。次のレビュワーは <@${nextReviewer}> です。`
-  // await say(reply)
-  setTopic(nextReviewer)
+  await confirm(message.channel, context.userId ,nextReviewer)
+});
+app.action("next-reviewer", async ({ payload, body, ack }) => {
+  await ack()
+  await setTopic(body.channel.id, payload.value)
 });
 
+// Bootstrap
 (async () => {
   await app.start();
-
   console.log('⚡️ Bolt app is running!');
 })();
