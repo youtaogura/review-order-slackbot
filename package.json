@@ -2,9 +2,9 @@
   "name": "review-order-slackbot",
   "version": "1.0.0",
   "main": "app.js",
-  "type": "module",
   "scripts": {
     "bolt": "node app.js",
+    "offline": "serverless offline --noPrependStageInUrl",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "author": "",
@@ -14,5 +14,8 @@
     "@slack/bolt": "^4.0.0-rc.1",
     "@slack/web-api": "^7.0.4",
     "dotenv": "^16.4.5"
+  },
+  "devDependencies": {
+    "serverless-offline": "^13.6.0"
   }
 }

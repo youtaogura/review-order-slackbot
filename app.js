@@ -1,27 +1,29 @@
-import bolt from '@slack/bolt';
-import { order, nameMap } from './const.js';
-import dotenv from 'dotenv'
+const bolt = require('@slack/bolt');
+const { order, nameMap } = require('./const.js');
+const dotenv = require('dotenv');
 
 dotenv.config()
 
-const app = new bolt.App({
-  token: process.env.SLACK_BOT_TOKEN,
+const awsLambdaReceiver = new bolt.AwsLambdaReceiver({
   signingSecret: process.env.SLACK_SIGNING_SECRET,
-  socketMode: true,
-  appToken: process.env.SLACK_APP_TOKEN,
-  port: process.env.PORT || 3000
 });
 
-const confirm = (channel, postedUser, nextReviewer) => {
+const app = new bolt.App({
+  receiver: awsLambdaReceiver,
+  token: process.env.SLACK_BOT_TOKEN,
+});
+
+const confirm = (channel, postedUser, reviewerIndex) => {
   return app.client.chat.postEphemeral({
     channel,
     user: postedUser,
+    text: "レビュー依頼確認",
     blocks: [
       {
         type: "section",
         text: {
           type: "mrkdwn",
-          text: `*${nameMap[nextReviewer]}* へのレビュー依頼ですね。次のレビュワーを更新する場合はOKをクリック。`
+          text: `*${nameMap[order[reviewerIndex]]}* へのレビュー依頼ですね。次のレビュワーを更新する場合はOKをクリック。`
         }
       },
       {
@@ -34,7 +36,7 @@ const confirm = (channel, postedUser, nextReviewer) => {
               text: "OK",
               emoji: true
             },
-            value: nextReviewer,
+            value: order[reviewerIndex + 1],
             style: "primary",
             action_id: "next-reviewer"
           },
@@ -51,12 +53,11 @@ const setTopic = (channel, user) => {
 }
 
 // Event Handlers
-app.message(/<@U[A-Z0-9]+>.*(レビュー|れびゅー|review|REVIEW|Review)/s, async ({ message, context, say }) => {
+app.message(/<@U(\w+)>.*(レビュー|れびゅー|review)/si, async ({ message, context, say }) => {
   const idx = order.findIndex(id => {
     return message.text.includes(id)
   })
-  const nextReviewer = order[idx + 1]
-  await confirm(message.channel, context.userId ,nextReviewer)
+  await confirm(message.channel, context.userId, idx)
 });
 app.action("next-reviewer", async ({ payload, body, ack }) => {
   await ack()
@@ -64,7 +65,7 @@ app.action("next-reviewer", async ({ payload, body, ack }) => {
 });
 
 // Bootstrap
-(async () => {
-  await app.start();
-  console.log('⚡️ Bolt app is running!');
-})();
+module.exports.handler = async (event, context, callback) => {
+  const handler = await awsLambdaReceiver.start();
+  return handler(event, context, callback);
+}
